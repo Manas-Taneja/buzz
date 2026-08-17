@@ -35,8 +35,13 @@ unset VITE_DEV_BRANCH
 # working tree these are identical; in any worktree (whether under .worktrees/,
 # .claude/worktrees/, or elsewhere on disk) they differ.
 if git rev-parse --is-inside-work-tree &>/dev/null; then
-    GIT_DIR=$(git rev-parse --git-dir)
-    GIT_COMMON_DIR=$(git rev-parse --git-common-dir 2>/dev/null)
+    # --path-format=absolute is required: by the time this runs, `just dev`
+    # has already cd'd into desktop/, so --git-dir resolves absolute while
+    # --git-common-dir resolves relative to that cwd. Comparing the raw
+    # (differently-rooted) strings always evaluated "different" and made
+    # every checkout look like a worktree, regardless of branch.
+    GIT_DIR=$(git rev-parse --path-format=absolute --git-dir)
+    GIT_COMMON_DIR=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
     if [[ -n "$GIT_COMMON_DIR" && "$GIT_DIR" != "$GIT_COMMON_DIR" ]]; then
         BRANCH_NAME=$(git rev-parse --abbrev-ref HEAD)
         export BUZZ_WORKTREE_LABEL="${BRANCH_NAME##*/}"
