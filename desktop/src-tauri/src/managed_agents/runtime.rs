@@ -806,7 +806,7 @@ pub fn spawn_agent_child(
         command.env("GIT_CONFIG_VALUE_1", "true");
     } else {
         eprintln!(
-            "buzz-desktop: git-credential-nostr not found — agent {} will not have automatic Buzz git auth",
+            "buzz-desktop: git-credential-nostr not found — agent {} will not have automatic RIA git auth",
             record.name,
         );
     }

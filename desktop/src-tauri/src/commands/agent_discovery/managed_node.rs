@@ -74,20 +74,20 @@ fn managed_node_unsupported_step() -> InstallStepResult {
         success: false,
         stdout: String::new(),
         stderr: format!(
-            "Buzz does not provide a managed Node.js runtime for {}-{} yet",
+            "RIA does not provide a managed Node.js runtime for {}-{} yet",
             std::env::consts::OS,
             std::env::consts::ARCH
         ),
         exit_code: None,
         hint: Some(
-            "Install Node.js from https://nodejs.org, restart Buzz, then click Install again."
+            "Install Node.js from https://nodejs.org, restart RIA, then click Install again."
                 .to_string(),
         ),
     }
 }
 
 fn managed_node_install_hint() -> String {
-    "Buzz could not install its private Node.js runtime. Check your network and app-data directory permissions, then click Install again.".to_string()
+    "RIA could not install its private Node.js runtime. Check your network and app-data directory permissions, then click Install again.".to_string()
 }
 
 fn managed_node_failed_step(stderr: String) -> InstallStepResult {

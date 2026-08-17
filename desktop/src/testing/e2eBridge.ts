@@ -2201,7 +2201,7 @@ function buildMockConfigSurface(pubkey: string): {
   const buzzAgentSurface = {
     ...gooseSurface,
     runtimeId: "buzz-agent",
-    runtimeLabel: "Buzz Agent",
+    runtimeLabel: "RIA Agent",
     advanced: [],
     extensions: [],
     sources: {
@@ -7705,7 +7705,7 @@ async function handleDiscoverAcpRuntimes(
     },
     {
       id: "buzz-agent",
-      label: "Buzz Agent",
+      label: "RIA Agent",
       avatar_url: "",
       availability: "available",
       command: "buzz-agent",
@@ -8705,7 +8705,7 @@ async function handleStartManagedAgent(
         mockMeshState.models.some((model) => model.id === modelId));
     if (!hasLiveTarget) {
       throw new Error(
-        "Buzz shared compute cannot start because no live member is serving this model.",
+        "RIA shared compute cannot start because no live member is serving this model.",
       );
     }
   }
@@ -11222,7 +11222,7 @@ export function maybeInstallE2eTauriMocks() {
               name: "Gemma-4-E4B-it-Q4_K_M",
               size: "3.5GB",
               sizeGb: 3.5,
-              description: "Buzz-curated local agent model",
+              description: "RIA-curated local agent model",
               fit: "comfortable",
               installed: true,
               recommended: true,
@@ -12689,7 +12689,7 @@ export function maybeInstallE2eTauriMocks() {
           }
           if (mockMeshState.models.length === 0) {
             throw new Error(
-              "no Buzz shared compute serving members are available",
+              "no RIA shared compute serving members are available",
             );
           }
         }

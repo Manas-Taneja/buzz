@@ -82,17 +82,17 @@ export function IdentityKeyHelpDialog() {
           >
             <div>
               <p>
-                Buzz uses an identity key instead of a traditional account. It’s
-                created on your device and represents you whenever you use Buzz.
+                RIA uses an identity key instead of a traditional account. It’s
+                created on your device and represents you whenever you use RIA.
               </p>
               <p>
-                Your identity belongs to you, not Buzz. There’s no password to
-                reset, and Buzz can’t recover your key if you lose it. Keep a
+                Your identity belongs to you, not RIA. There’s no password to
+                reset, and RIA can’t recover your key if you lose it. Keep a
                 backup somewhere safe and never share it. Anyone with your key
                 can act as you.
               </p>
               <p>
-                If you’re new to Buzz, create a new identity key. If you already
+                If you’re new to RIA, create a new identity key. If you already
                 have a Nostr identity, use your existing key.
               </p>
             </div>

@@ -44,6 +44,21 @@ pub async fn update_profile(
     nip05_handle: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<ProfileInfo, String> {
+    // DEV MODE: return mock profile without relay connection
+    #[cfg(debug_assertions)]
+    if std::env::var("VITE_DEV_MODE").is_ok() || cfg!(debug_assertions) {
+        let pubkey = current_pubkey_hex(&state)?;
+        return Ok(ProfileInfo {
+            pubkey: pubkey.clone(),
+            display_name: display_name.clone(),
+            avatar_url: avatar_url.clone(),
+            about: about.clone(),
+            nip05_handle: nip05_handle.clone(),
+            owner_pubkey: None,
+            has_profile_event: false,
+        });
+    }
+
     // Read-merge-write: kind 0 is a full profile snapshot.
     let my_pubkey = current_pubkey_hex(&state)?;
     let prior_events = query_relay(

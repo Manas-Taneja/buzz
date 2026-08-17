@@ -89,6 +89,13 @@ export async function updateProfileAtRelay(input: {
   expectedAvatarUrl: string | null;
   avatarUrl: string;
 }): Promise<Profile> {
+  // DEV MODE: skip relay connection, use local profile update only
+  if (import.meta.env.DEV) {
+    const profile = await invokeTauri<RawProfile>("update_profile", {
+      avatarUrl: input.avatarUrl,
+    });
+    return fromRawProfile(profile);
+  }
   const profile = await invokeTauri<RawProfile>(
     "update_profile_at_relay",
     input,
