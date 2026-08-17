@@ -25,7 +25,6 @@ type AddChannelBotDialogProps = {
   providersErrorMessage?: string | null;
   providersLoading?: boolean;
   onAdded?: (result: CreateChannelManagedAgentResult) => void;
-  onCreateAgent: () => void;
   onOpenChange: (open: boolean) => void;
 };
 
@@ -59,7 +58,6 @@ export function AddChannelBotDialog({
   providersErrorMessage,
   providersLoading = false,
   onAdded,
-  onCreateAgent,
   onOpenChange,
 }: AddChannelBotDialogProps) {
   const personasQuery = usePersonasQuery();
@@ -112,11 +110,6 @@ export function AddChannelBotDialog({
   function handleOpenChange(next: boolean) {
     if (!next) reset();
     onOpenChange(next);
-  }
-
-  function handleCreateAgent() {
-    handleOpenChange(false);
-    onCreateAgent();
   }
 
   function handleToggleTeam(personaIds: string[]) {
@@ -207,7 +200,7 @@ export function AddChannelBotDialog({
       <ChooserDialogContent
         className="max-w-xl"
         data-testid="add-channel-bot-dialog"
-        description="Choose from your agents, or create a new one."
+        description="Choose from your agents."
         footer={
           <>
             <Button
@@ -239,7 +232,6 @@ export function AddChannelBotDialog({
           canToggleSelections={!createBotsMutation.isPending}
           inChannelPersonaIds={inChannelPersonaIds}
           isLoading={personasQuery.isLoading}
-          onCreateAgent={handleCreateAgent}
           onTogglePersona={(personaId) => {
             setSelectedPersonaIds((current) => toggleValue(current, personaId));
             setSubmissionNotice(null);

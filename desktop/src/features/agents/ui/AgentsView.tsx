@@ -8,7 +8,6 @@ import { AddAgentToChannelDialog } from "./AddAgentToChannelDialog";
 import { AddTeamToChannelDialog } from "./AddTeamToChannelDialog";
 import { AgentDefaultsDialog } from "./AgentDefaultsDialog";
 import { AgentDialog } from "./AgentDialog";
-import { PersonaCatalogDialog } from "./PersonaCatalogDialog";
 import { PersonaDeleteDialog } from "./PersonaDeleteDialog";
 import { PersonaShareDialog } from "./PersonaShareDialog";
 import { AgentSnapshotExportDialog } from "./AgentSnapshotExportDialog";
@@ -49,11 +48,6 @@ export function AgentsView() {
   const fullAiDefaultsTriggerRef = React.useRef<HTMLButtonElement>(null);
   const compactActionsTriggerRef = React.useRef<HTMLButtonElement>(null);
   const [isAiDefaultsOpen, setIsAiDefaultsOpen] = React.useState(false);
-
-  function openUnifiedCatalog() {
-    personas.prepareCreate();
-    personas.openCatalog();
-  }
 
   function openAiDefaults(trigger: HTMLButtonElement | null) {
     aiDefaultsTriggerRef.current = trigger;
@@ -257,8 +251,6 @@ export function AgentsView() {
               }
               isPersonasLoading={personas.personasQuery.isLoading}
               isPersonasPending={personas.isPending}
-              onOpenCatalog={openUnifiedCatalog}
-              onDuplicatePersona={personas.openDuplicate}
               onEditPersona={personas.openEdit}
               onSharePersona={personas.openShare}
               onDeactivatePersona={(persona) => {
@@ -450,73 +442,6 @@ export function AgentsView() {
               personas.closeSnapshotImportDialog();
             }
           }}
-        />
-      ) : null}
-      {personas.isCatalogDialogOpen ? (
-        <PersonaCatalogDialog
-          createContent={({ onDirtyChange, onRequestClose }) => (
-            <AgentDialog
-              definitionError={
-                personas.createPersonaMutation.error instanceof Error
-                  ? personas.createPersonaMutation.error
-                  : null
-              }
-              embedded
-              isDefinitionPending={personas.isPending}
-              mode="definition"
-              onDirtyChange={onDirtyChange}
-              onOpenChange={(open) => {
-                if (!open) onRequestClose();
-              }}
-              onSubmitDefinition={personas.handleSubmit}
-              runtimes={personas.acpRuntimesQuery.data ?? []}
-              runtimeCatalogStatus={
-                personas.acpRuntimesQuery.isLoading
-                  ? "loading"
-                  : personas.acpRuntimesQuery.isError
-                    ? "error"
-                    : "ready"
-              }
-              submitLabel="Add agent"
-            />
-          )}
-          error={
-            personas.catalogQuery.error instanceof Error
-              ? personas.catalogQuery.error
-              : null
-          }
-          feedbackErrorMessage={
-            personas.personaFeedbackSurface === "catalog"
-              ? personas.personaErrorMessage
-              : null
-          }
-          feedbackNoticeMessage={
-            personas.personaFeedbackSurface === "catalog"
-              ? personas.personaNoticeMessage
-              : null
-          }
-          isLoading={personas.catalogQuery.isLoading}
-          isPending={personas.isPending}
-          onClearFeedback={() => {
-            personas.clearFeedback("catalog");
-          }}
-          onImportFile={(fileBytes, fileName) => {
-            void personas.handleImportSnapshotFile(fileBytes, fileName);
-          }}
-          onOpenChange={personas.setIsCatalogDialogOpen}
-          onSelectPersona={async (persona, active) => {
-            const addedPersona = await personas.handleSetActive(
-              persona,
-              active,
-              "catalog",
-            );
-            if (!active || !addedPersona) return;
-
-            personas.setIsCatalogDialogOpen(false);
-            openPersonaProfilePanel?.(addedPersona);
-          }}
-          open={personas.isCatalogDialogOpen}
-          personas={personas.catalogPersonas}
         />
       ) : null}
       {teamActions.teamDialogState ? (

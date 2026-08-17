@@ -12,7 +12,6 @@ import {
   useRelayAgentsQuery,
 } from "@/features/agents/hooks";
 import { mergeChannelKnownAgentPubkeys } from "@/features/agents/knownAgentPubkeys";
-import { requestOpenCreateAgent } from "@/features/agents/openCreateAgentEvent";
 import { useChannelMembersQuery } from "@/features/channels/hooks";
 import {
   getDmHuddleMemberPubkeys,
@@ -262,12 +261,6 @@ export function ChannelMembersBar({
 
       <AddChannelBotDialog
         channelId={channel.id}
-        onCreateAgent={() => {
-          requestOpenCreateAgent({
-            channelId: channel.id,
-            channelName: channel.name,
-          });
-        }}
         onOpenChange={setIsAddBotOpen}
         open={isAddBotOpen}
         providers={providers}

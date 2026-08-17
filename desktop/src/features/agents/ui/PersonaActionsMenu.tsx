@@ -1,10 +1,4 @@
-import {
-  CopyPlus,
-  EllipsisVertical,
-  Pencil,
-  Share2,
-  Trash2,
-} from "lucide-react";
+import { EllipsisVertical, Pencil, Share2, Trash2 } from "lucide-react";
 
 import type { AgentPersona, ManagedAgent } from "@/shared/api/types";
 import {
@@ -15,12 +9,18 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
 
+/**
+ * No "Duplicate" action here: it would open the same persona form used to
+ * create a brand-new agent (pre-filled from this one, but every field —
+ * name, system prompt, runtime — stays editable before saving). Lawyers
+ * using this build can only use the pre-built personas that ship with the
+ * product, so that create path is intentionally not offered.
+ */
 export function PersonaActionsMenu({
   isActionPending,
   isPending,
   persona,
   linkedAgent,
-  onDuplicate,
   onEdit,
   onShare,
   onDeactivate,
@@ -31,7 +31,6 @@ export function PersonaActionsMenu({
   persona: AgentPersona;
   /** Profile agent instance linked to this definition, if one exists. */
   linkedAgent: ManagedAgent | undefined;
-  onDuplicate: (persona: AgentPersona) => void;
   onEdit: (persona: AgentPersona) => void;
   onShare: (
     persona: AgentPersona,
@@ -64,13 +63,6 @@ export function PersonaActionsMenu({
             Edit
           </DropdownMenuItem>
         ) : null}
-        <DropdownMenuItem
-          disabled={disabled}
-          onClick={() => onDuplicate(persona)}
-        >
-          <CopyPlus className="h-4 w-4" />
-          Duplicate
-        </DropdownMenuItem>
         <DropdownMenuItem
           disabled={disabled}
           onClick={() => onShare(persona, linkedAgent)}

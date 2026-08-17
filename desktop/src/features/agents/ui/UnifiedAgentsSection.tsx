@@ -17,7 +17,6 @@ import { Badge } from "@/shared/ui/badge";
 import { IdentityCardSkeleton } from "@/shared/ui/identity-card-skeleton";
 import { AgentIdentityCard } from "./AgentIdentityCard";
 import { AgentRuntimeAvatarControl } from "./AgentRuntimeAvatarControl";
-import { CreateIdentityCard } from "./CreateIdentityCard";
 import { PersonaActionsMenu } from "./PersonaActionsMenu";
 import { buildUnifiedGroups } from "./unifiedAgentGroups";
 
@@ -46,8 +45,6 @@ type UnifiedAgentsSectionProps = {
   personaFeedbackNoticeMessage: string | null;
   isPersonasLoading: boolean;
   isPersonasPending: boolean;
-  onOpenCatalog: () => void;
-  onDuplicatePersona: (persona: AgentPersona) => void;
   onEditPersona: (persona: AgentPersona) => void;
   onSharePersona: (
     persona: AgentPersona,
@@ -86,8 +83,6 @@ export function UnifiedAgentsSection(props: UnifiedAgentsSectionProps) {
     personaFeedbackNoticeMessage,
     isPersonasLoading,
     isPersonasPending,
-    onOpenCatalog,
-    onDuplicatePersona,
     onEditPersona,
     onSharePersona,
     onDeactivatePersona,
@@ -122,12 +117,6 @@ export function UnifiedAgentsSection(props: UnifiedAgentsSectionProps) {
       {!isLoading ? (
         <div className="space-y-3" data-testid="unified-agents-groups">
           <div className={IDENTITY_CARD_GRID_CLASS}>
-            <CreateIdentityCard
-              ariaLabel="New agent"
-              dataTestId="new-agent-card"
-              disabled={isPersonasPending}
-              onClick={onOpenCatalog}
-            />
             {groups.map((group) => {
               const profileAgent = pickProfileAgent(group.agents);
               return (
@@ -142,7 +131,6 @@ export function UnifiedAgentsSection(props: UnifiedAgentsSectionProps) {
                       linkedAgent={profileAgent}
                       onDeactivate={onDeactivatePersona}
                       onDelete={onDeletePersona}
-                      onDuplicate={onDuplicatePersona}
                       onEdit={onEditPersona}
                       onShare={(persona, linkedAgent) =>
                         onSharePersona(persona, linkedAgent, effectiveAvatarUrl)

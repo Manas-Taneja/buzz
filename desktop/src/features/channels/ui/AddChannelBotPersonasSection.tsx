@@ -1,4 +1,4 @@
-import { Check, Plus } from "lucide-react";
+import { Check } from "lucide-react";
 
 import type { AgentPersona } from "@/shared/api/types";
 import { cn } from "@/shared/lib/cn";
@@ -64,34 +64,10 @@ function AgentRow({
   );
 }
 
-function CreateAgentRow({ onCreateAgent }: { onCreateAgent: () => void }) {
-  return (
-    <button
-      className="flex w-full items-center gap-3 rounded-lg border border-border bg-card px-3 py-3 text-left transition-colors hover:bg-accent/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-      data-testid="add-channel-create-agent"
-      onClick={onCreateAgent}
-      type="button"
-    >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-        <Plus className="h-5 w-5" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium text-foreground">
-          Create a new agent
-        </span>
-        <span className="block text-xs text-muted-foreground">
-          Give it a name, purpose, and instructions.
-        </span>
-      </span>
-    </button>
-  );
-}
-
 type AddChannelBotPersonasSectionProps = {
   canToggleSelections: boolean;
   inChannelPersonaIds?: ReadonlySet<string>;
   isLoading: boolean;
-  onCreateAgent?: () => void;
   onTogglePersona: (personaId: string) => void;
   personas: AgentPersona[];
   selectedPersonaIds: readonly string[];
@@ -106,7 +82,6 @@ export function AddChannelBotPersonasSection({
   canToggleSelections,
   inChannelPersonaIds,
   isLoading,
-  onCreateAgent,
   onTogglePersona,
   personas,
   selectedPersonaIds,
@@ -120,10 +95,6 @@ export function AddChannelBotPersonasSection({
 
   return (
     <div className="space-y-4">
-      {onCreateAgent && available.length === 0 ? (
-        <CreateAgentRow onCreateAgent={onCreateAgent} />
-      ) : null}
-
       {isLoading ? (
         <p className="px-3 text-sm text-muted-foreground">
           Loading your agents…
@@ -152,10 +123,6 @@ export function AddChannelBotPersonasSection({
         <p className="px-3 text-sm text-muted-foreground">
           All of your agents are already in this channel.
         </p>
-      ) : null}
-
-      {onCreateAgent && available.length > 0 ? (
-        <CreateAgentRow onCreateAgent={onCreateAgent} />
       ) : null}
 
       {!isLoading && inChannel.length > 0 ? (

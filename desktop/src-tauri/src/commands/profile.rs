@@ -46,7 +46,7 @@ pub async fn update_profile(
 ) -> Result<ProfileInfo, String> {
     // DEV MODE: return mock profile without relay connection
     #[cfg(debug_assertions)]
-    if std::env::var("VITE_DEV_MODE").is_ok() || cfg!(debug_assertions) {
+    if std::env::var("VITE_DEV_MODE").is_ok() {
         let pubkey = current_pubkey_hex(&state)?;
         return Ok(ProfileInfo {
             pubkey: pubkey.clone(),

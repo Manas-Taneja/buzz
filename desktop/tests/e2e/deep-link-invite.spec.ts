@@ -179,7 +179,7 @@ test("add-community deep link opens one editable prefill and acknowledges the qu
   await page.goto("/");
 
   await expect(
-    page.getByRole("heading", { name: "Join an existing community" }),
+    page.getByRole("heading", { name: "Join a community" }),
   ).toBeVisible();
   const communityInput = page.getByLabel("Community URL or invite link");
   await expect(communityInput).toHaveValue(PENDING_ADD_COMMUNITY_LINK.relayUrl);
@@ -187,13 +187,12 @@ test("add-community deep link opens one editable prefill and acknowledges the qu
 
   await page.getByRole("button", { name: "Close" }).click();
   await expect(
-    page.getByRole("heading", { name: "Join an existing community" }),
+    page.getByRole("heading", { name: "Join a community" }),
   ).toHaveCount(0);
 
   await page.getByTestId("sidebar-profile-avatar-button").click();
   await page.getByTestId("community-switcher").click();
   await page.getByRole("menuitem", { name: "Add a community" }).click();
-  await page.getByTestId("add-community-join").click();
   await expect(communityInput).toHaveValue("");
 
   const acknowledgements = await page.evaluate(() =>

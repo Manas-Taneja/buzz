@@ -26,7 +26,6 @@ type AppSidebarPinnedHeaderProps = {
   currentChannelId?: string | null;
   currentPubkey?: string;
   onBrowseChannels?: () => void;
-  onCreateAgent: () => void;
   onCreateChannel: () => void;
   onOpenDm: (input: { pubkeys: string[] }) => Promise<void>;
   onOpenSearchResult: (hit: SearchHit) => void;
@@ -52,7 +51,6 @@ export function AppSidebarPinnedHeader({
   currentChannelId,
   currentPubkey,
   onBrowseChannels,
-  onCreateAgent,
   onCreateChannel,
   onOpenDm,
   onOpenSearchResult,
@@ -77,7 +75,6 @@ export function AppSidebarPinnedHeader({
         onOpenResult={onOpenSearchResult}
         onOpenUser={(user) => onOpenDm({ pubkeys: [user.pubkey] })}
         onBrowseChannels={onBrowseChannels}
-        onCreateAgent={onCreateAgent}
         onCreateChannel={onCreateChannel}
         scopeFocusRequest={scopeSearchFocusRequest}
         suggestionChannels={suggestionChannels}

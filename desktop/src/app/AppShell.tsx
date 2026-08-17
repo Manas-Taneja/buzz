@@ -39,14 +39,12 @@ import {
   useHomeFeedNotificationState,
 } from "@/features/notifications/hooks";
 import { PreventSleepProvider } from "@/features/agents/usePreventSleep";
-import { requestOpenCreateAgent } from "@/features/agents/openCreateAgentEvent";
 import { useAgentsDataRefresh } from "@/features/agents/lib/useAgentsDataRefresh";
 import { useManagedAgentRuntimeReconciliation } from "@/features/agents/useManagedAgentRuntimeReconciliation";
 import { useAutoRestartPolicy } from "@/features/agents/lib/useAutoRestartPolicy";
 import { usePersonaSync } from "@/features/agents/lib/usePersonaSync";
 import { useAgentObserverIngestion } from "@/features/agents/useAgentObserverIngestion";
 import { AgentManagementDialogs } from "@/features/agents/ui/AgentManagementDialogs";
-import { RequestedAgentCreateDialogs } from "@/features/agents/ui/RequestedAgentCreateDialogs";
 import {
   usePresenceSession,
   usePresenceSubscription,
@@ -829,7 +827,6 @@ export function AppShell() {
                         onUpdateCommunity={communitiesHook.updateCommunity}
                         onRemoveCommunity={handleRemoveCommunity}
                         onSwitchCommunity={handleSwitchCommunity}
-                        onCreateAgent={() => requestOpenCreateAgent()}
                         selfPresenceStatus={presenceSession.currentStatus}
                         communities={communitiesHook.communities}
                         onCreateChannel={handleCreateChannel}
@@ -911,7 +908,6 @@ export function AppShell() {
                     ) : null}
                   </div>
                 )}
-                <RequestedAgentCreateDialogs />
                 <AgentManagementDialogs />
                 <AppShellOverlays
                   activeChannel={managedChannel}

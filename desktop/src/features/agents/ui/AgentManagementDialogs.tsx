@@ -1,29 +1,29 @@
+import * as React from "react";
+
 import { useAgentManagement } from "@/features/agents/useAgentManagement";
 import { AgentCardDialogs } from "./AgentCardViewerDialog";
 import { AgentDialog } from "./AgentDialog";
 
-/** Global review surfaces opened by owned agents through the Buzz harness. */
+/**
+ * Global review surfaces opened by owned agents through the Buzz harness.
+ *
+ * Only the "update" review surface is offered here — lawyers using this
+ * build cannot create new agents/personas from the UI, so an agent-initiated
+ * "create" request has no dialog to land in. It is dismissed immediately
+ * rather than left pending, which would otherwise block later requests
+ * (only one request is held at a time; see useAgentManagement).
+ */
 export function AgentManagementDialogs() {
   const management = useAgentManagement();
 
+  React.useEffect(() => {
+    if (management.request?.action === "create") {
+      management.dismiss();
+    }
+  }, [management.request, management.dismiss]);
+
   return (
     <>
-      {management.request?.action === "create" ? (
-        <AgentDialog
-          definitionError={
-            management.error ? new Error(management.error) : null
-          }
-          initialValues={management.createInitialValues}
-          isDefinitionPending={management.isPending}
-          mode="definition"
-          onOpenChange={(open) => {
-            if (!open) management.dismiss();
-          }}
-          onSubmitDefinition={management.submitCreate}
-          runtimes={management.runtimes}
-          runtimeCatalogStatus={management.runtimeCatalogStatus}
-        />
-      ) : null}
       {management.request?.action === "update" ? (
         <AgentDialog
           description=""

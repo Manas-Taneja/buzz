@@ -39,7 +39,6 @@ type TopbarSearchProps = {
   onOpenResult: (hit: SearchHit) => void;
   onOpenUser?: (user: UserSearchResult) => void | Promise<void>;
   onBrowseChannels?: () => void | Promise<void>;
-  onCreateAgent?: () => void | Promise<void>;
   onCreateChannel?: () => void | Promise<void>;
   suggestionChannels?: Channel[];
   scopeFocusRequest?: number;
@@ -402,7 +401,6 @@ export function TopbarSearch({
   onOpenResult,
   onOpenUser,
   onBrowseChannels,
-  onCreateAgent,
   onCreateChannel,
   scopeFocusRequest = 0,
   suggestionChannels,
@@ -476,18 +474,8 @@ export function TopbarSearch({
       });
     }
 
-    if (onCreateAgent) {
-      actions.push({
-        kind: "action",
-        action: {
-          id: "create-agent",
-          title: "Create a new agent",
-        },
-      });
-    }
-
     return actions;
-  }, [onBrowseChannels, onCreateAgent, onCreateChannel]);
+  }, [onBrowseChannels, onCreateChannel]);
   const suggestionResults = React.useMemo(
     () => [...suggestedResults, ...suggestionActionResults],
     [suggestedResults, suggestionActionResults],
@@ -573,10 +561,6 @@ export function TopbarSearch({
           openAfterExit(() => {
             void onCreateChannel?.();
           });
-        } else {
-          openAfterExit(() => {
-            void onCreateAgent?.();
-          });
         }
         return;
       }
@@ -585,7 +569,6 @@ export function TopbarSearch({
     },
     [
       onBrowseChannels,
-      onCreateAgent,
       onCreateChannel,
       onOpenChannel,
       onOpenResult,

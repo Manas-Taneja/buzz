@@ -140,7 +140,6 @@ type AppSidebarProps = {
     updates: Partial<Pick<Community, "name" | "relayUrl" | "token">>,
   ) => void;
   onRemoveCommunity: (id: string) => Promise<LeaveCommunityResult | undefined>;
-  onCreateAgent: () => void;
   onSelectAgents: () => void;
   onSelectProjects: () => void;
   onSelectPulse: () => void;
@@ -208,7 +207,6 @@ export function AppSidebar({
   onOpenDm,
   onUpdateCommunity,
   onRemoveCommunity,
-  onCreateAgent,
   onSelectAgents,
   onSelectProjects,
   onSelectPulse,
@@ -570,7 +568,6 @@ export function AppSidebar({
             selectedView === "channel" ? selectedChannelId : null
           }
           onBrowseChannels={onBrowseChannels}
-          onCreateAgent={onCreateAgent}
           onCreateChannel={handleOpenCreateChannel}
           onOpenDm={onOpenDm}
           onOpenSearchResult={onOpenSearchResult}

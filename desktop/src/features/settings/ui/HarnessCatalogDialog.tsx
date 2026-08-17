@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ChevronRight, ExternalLink, Plus, Search } from "lucide-react";
+import { ChevronRight, ExternalLink, Search } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
 import {
@@ -31,7 +31,6 @@ import { Input } from "@/shared/ui/input";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Spinner } from "@/shared/ui/spinner";
 
-import { CustomHarnessForm } from "./CustomHarnessForm";
 import { harnessDescription } from "./harnessCatalogCopy";
 import {
   adapterUpdateWarning,
@@ -43,16 +42,13 @@ import {
   installLinkLabel,
 } from "./harnessCatalogLogic";
 
-/** Sentinel list selection for the "+ Custom harness" entry. */
-const CUSTOM_ENTRY_ID = "\u0000custom";
-
 /**
  * "Add runtimes" — master-detail catalog dialog, modeled on the Agent
  * Catalog (PersonaCatalogDialog): searchable left chooser, right detail pane
  * with one neutral vendor-sourced sentence, operational setup state, and
  * technical details, plus a primary Install / setup-guide CTA pinned in a
- * bottom action bar (same position as the custom-harness Save button).
- * "+ Custom harness" opens the progressive-disclosure form in the same pane.
+ * bottom action bar. Only lists pre-built runtimes available to install —
+ * registering a custom ACP harness is not offered here.
  */
 export function HarnessCatalogDialog({
   onOpenChange,
@@ -85,12 +81,10 @@ export function HarnessCatalogDialog({
   const installedExpanded =
     installedOpen || isSearching || groups.setup.length === 0;
 
-  // Keep a valid selection: default to the first visible entry; hold on to
-  // the custom-form selection regardless of the filter.
+  // Keep a valid selection: default to the first visible entry.
   React.useEffect(() => {
     if (!open) return;
     setSelectedId((current) => {
-      if (current === CUSTOM_ENTRY_ID) return current;
       if (current && filtered.some((e) => e.id === current)) return current;
       return filtered[0]?.id ?? null;
     });
@@ -106,10 +100,7 @@ export function HarnessCatalogDialog({
     }
   }, [open]);
 
-  const selectedEntry =
-    selectedId === CUSTOM_ENTRY_ID
-      ? null
-      : (filtered.find((e) => e.id === selectedId) ?? null);
+  const selectedEntry = filtered.find((e) => e.id === selectedId) ?? null;
 
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
@@ -197,26 +188,6 @@ export function HarnessCatalogDialog({
                   </>
                 )}
               </div>
-              <div className="my-2 border-t border-sidebar-border/60" />
-              <button
-                aria-current={
-                  selectedId === CUSTOM_ENTRY_ID ? "true" : undefined
-                }
-                className={cn(
-                  "flex w-full items-center gap-2 rounded-lg px-4 py-1.5 text-left transition-[background-color,color,box-shadow] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-sidebar-ring/50 focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar",
-                  selectedId === CUSTOM_ENTRY_ID
-                    ? "bg-sidebar-active text-sidebar-active-foreground"
-                    : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                )}
-                data-testid="harness-catalog-list-item-custom"
-                onClick={() => setSelectedId(CUSTOM_ENTRY_ID)}
-                type="button"
-              >
-                <Plus className="h-4 w-4 shrink-0" />
-                <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                  Custom harness
-                </span>
-              </button>
             </div>
           </div>
 
@@ -226,9 +197,7 @@ export function HarnessCatalogDialog({
               className="flex min-h-0 flex-1 flex-col overflow-hidden"
               data-testid="harness-catalog-detail-pane"
             >
-              {selectedId === CUSTOM_ENTRY_ID ? (
-                <CustomHarnessDetail onDone={() => onOpenChange(false)} />
-              ) : selectedEntry ? (
+              {selectedEntry ? (
                 <CatalogDetail entry={selectedEntry} key={selectedEntry.id} />
               ) : isLoading ? (
                 <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
@@ -238,7 +207,7 @@ export function HarnessCatalogDialog({
                 <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
                   <div className="flex min-h-80 items-center justify-center rounded-lg border border-dashed border-border/70 px-6 text-center">
                     <p className="max-w-sm text-sm text-muted-foreground">
-                      Select a runtime on the left, or add a custom one.
+                      Select a runtime on the left.
                     </p>
                   </div>
                 </div>
@@ -595,30 +564,5 @@ function TechnicalDetails({ entry }: { entry: AcpRuntimeCatalogEntry }) {
         </div>
       ))}
     </dl>
-  );
-}
-
-function CustomHarnessDetail({ onDone }: { onDone: () => void }) {
-  return (
-    <div
-      className="flex min-h-0 flex-1 flex-col"
-      data-testid="harness-catalog-custom-detail"
-    >
-      <CustomHarnessForm
-        chromeless
-        header={
-          <div>
-            <h3 className="text-xl font-semibold leading-snug">
-              Custom harness
-            </h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Register any ACP-speaking agent tool as a selectable runtime.
-            </p>
-          </div>
-        }
-        onCancel={onDone}
-        onSaved={onDone}
-      />
-    </div>
   );
 }

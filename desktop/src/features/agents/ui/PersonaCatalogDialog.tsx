@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Plus, Upload } from "lucide-react";
+import { Upload } from "lucide-react";
 
 import { isCatalogPersonaSelected } from "@/features/agents/lib/catalog";
 import { isCatalogPersona } from "@/features/agents/lib/personaCatalogRelay";
@@ -8,16 +8,6 @@ import { ProfileAvatar } from "@/features/profile/ui/ProfileAvatar";
 import type { AgentPersona } from "@/shared/api/types";
 import { useFeedbackToasts } from "@/shared/hooks/useToastEffect";
 import { cn } from "@/shared/lib/cn";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/shared/ui/alert-dialog";
 import { Button } from "@/shared/ui/button";
 import { Dialog } from "@/shared/ui/dialog";
 import { ChooserDialogContent } from "@/shared/ui/chooser-dialog-content";
@@ -28,10 +18,6 @@ import { PersonaAddedBy } from "./PersonaAddedBy";
 import { personaCatalogCopy } from "./personaLibraryCopy";
 
 type PersonaCatalogDialogProps = {
-  createContent: (controls: {
-    onDirtyChange: (dirty: boolean) => void;
-    onRequestClose: () => void;
-  }) => React.ReactNode;
   error: Error | null;
   feedbackErrorMessage: string | null;
   feedbackNoticeMessage: string | null;
@@ -45,11 +31,12 @@ type PersonaCatalogDialogProps = {
   personas: AgentPersona[];
 };
 
-type PendingNavigation =
-  | { type: "close" }
-  | { type: "selection"; selection: string };
+/**
+ * Browse pre-built/shared personas and add them, or import an agent
+ * snapshot. There is no "create a new agent" affordance here — this build
+ * only offers the pre-built personas that ship with the product.
+ */
 export function PersonaCatalogDialog({
-  createContent,
   error,
   feedbackErrorMessage,
   feedbackNoticeMessage,
@@ -65,11 +52,8 @@ export function PersonaCatalogDialog({
   const contentRef = React.useRef<HTMLDivElement | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const dragDepthRef = React.useRef(0);
-  const createDirtyRef = React.useRef(false);
   const [isDragOver, setIsDragOver] = React.useState(false);
-  const [pendingNavigation, setPendingNavigation] =
-    React.useState<PendingNavigation | null>(null);
-  const [selection, setSelection] = React.useState("create");
+  const [selection, setSelection] = React.useState("import");
   const selectedPersonaId = selection.startsWith("persona:")
     ? selection.slice("persona:".length)
     : null;
@@ -83,9 +67,7 @@ export function PersonaCatalogDialog({
 
   React.useEffect(() => {
     if (open) {
-      createDirtyRef.current = false;
-      setSelection("create");
-      setPendingNavigation(null);
+      setSelection("import");
       dragDepthRef.current = 0;
       setIsDragOver(false);
     }
@@ -96,7 +78,7 @@ export function PersonaCatalogDialog({
       selectedPersonaId &&
       !personas.some((persona) => persona.id === selectedPersonaId)
     ) {
-      setSelection("create");
+      setSelection("import");
     }
   }, [personas, selectedPersonaId]);
 
@@ -116,42 +98,9 @@ export function PersonaCatalogDialog({
   };
 
   const isImportSelected = selection === "import";
-  const handleCreateDirtyChange = React.useCallback((dirty: boolean) => {
-    createDirtyRef.current = dirty;
-  }, []);
-
-  function requestSelection(nextSelection: string) {
-    if (
-      selection === "create" &&
-      nextSelection !== "create" &&
-      createDirtyRef.current
-    ) {
-      setPendingNavigation({
-        type: "selection",
-        selection: nextSelection,
-      });
-      return;
-    }
-    setSelection(nextSelection);
-  }
 
   function requestClose() {
-    if (selection === "create" && createDirtyRef.current) {
-      setPendingNavigation({ type: "close" });
-      return;
-    }
     onOpenChange(false);
-  }
-
-  function discardChangesAndNavigate() {
-    const navigation = pendingNavigation;
-    createDirtyRef.current = false;
-    setPendingNavigation(null);
-    if (navigation?.type === "selection") {
-      setSelection(navigation.selection);
-    } else if (navigation?.type === "close") {
-      onOpenChange(false);
-    }
   }
 
   React.useEffect(() => {
@@ -180,122 +129,91 @@ export function PersonaCatalogDialog({
   }
 
   return (
-    <>
-      <Dialog
-        onOpenChange={(nextOpen) => {
-          if (!nextOpen && isPending) return;
-          if (!nextOpen) {
-            requestClose();
-            return;
-          }
-          onOpenChange(true);
+    <Dialog
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && isPending) return;
+        if (!nextOpen) {
+          requestClose();
+          return;
+        }
+        onOpenChange(true);
+      }}
+      open={open}
+    >
+      <ChooserDialogContent
+        className="h-[42rem] max-w-5xl"
+        contentClassName="flex min-h-0 min-w-0 flex-1 p-0"
+        data-testid="persona-catalog-dialog"
+        description={personaCatalogCopy.dialogDescription}
+        headerClassName="bg-sidebar pb-3 text-sidebar-foreground"
+        headerTestId="persona-catalog-dialog-header"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          contentRef.current?.focus();
         }}
-        open={open}
+        ref={contentRef}
+        scrollAreaClassName="flex min-h-0 overflow-hidden px-0"
+        scrollAreaTestId="persona-catalog-dialog-body"
+        tabIndex={-1}
+        title={personaCatalogCopy.dialogTitle}
+        onDragEnter={(event) => {
+          if (!isImportSelected || !hasFiles(event)) return;
+          event.preventDefault();
+          dragDepthRef.current += 1;
+          setIsDragOver(true);
+        }}
+        onDragLeave={(event) => {
+          if (!isImportSelected) return;
+          event.preventDefault();
+          dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+          if (dragDepthRef.current === 0) setIsDragOver(false);
+        }}
+        onDragOver={(event) => {
+          if (!isImportSelected || !hasFiles(event)) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "copy";
+        }}
+        onDrop={(event) => {
+          if (!isImportSelected || !hasFiles(event)) return;
+          event.preventDefault();
+          dragDepthRef.current = 0;
+          setIsDragOver(false);
+          const file = event.dataTransfer.files[0];
+          if (file) void importFile(file);
+        }}
       >
-        <ChooserDialogContent
-          className="h-[42rem] max-w-5xl"
-          contentClassName="flex min-h-0 min-w-0 flex-1 p-0"
-          data-testid="persona-catalog-dialog"
-          description={personaCatalogCopy.dialogDescription}
-          headerClassName="bg-sidebar pb-3 text-sidebar-foreground"
-          headerTestId="persona-catalog-dialog-header"
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            contentRef.current?.focus();
-          }}
-          ref={contentRef}
-          scrollAreaClassName="flex min-h-0 overflow-hidden px-0"
-          scrollAreaTestId="persona-catalog-dialog-body"
-          tabIndex={-1}
-          title={personaCatalogCopy.dialogTitle}
-          onDragEnter={(event) => {
-            if (!isImportSelected || !hasFiles(event)) return;
-            event.preventDefault();
-            dragDepthRef.current += 1;
-            setIsDragOver(true);
-          }}
-          onDragLeave={(event) => {
-            if (!isImportSelected) return;
-            event.preventDefault();
-            dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
-            if (dragDepthRef.current === 0) setIsDragOver(false);
-          }}
-          onDragOver={(event) => {
-            if (!isImportSelected || !hasFiles(event)) return;
-            event.preventDefault();
-            event.dataTransfer.dropEffect = "copy";
-          }}
-          onDrop={(event) => {
-            if (!isImportSelected || !hasFiles(event)) return;
-            event.preventDefault();
-            dragDepthRef.current = 0;
-            setIsDragOver(false);
-            const file = event.dataTransfer.files[0];
+        <PersonaCatalogChooser
+          error={error}
+          isDragOver={isDragOver}
+          isLoading={isLoading}
+          isPending={isPending}
+          onImport={() => fileInputRef.current?.click()}
+          isSelectedPersonaActive={selectedPersonaIsActive}
+          onUsePersona={handleUseSelectedPersona}
+          onSelectionChange={setSelection}
+          personas={personas}
+          selection={selection}
+          selectedPersona={selectedPersona}
+          selectedPersonaId={selectedPersona?.id ?? null}
+        />
+        <input
+          accept=".agent.json,.agent.png"
+          className="hidden"
+          data-testid="agent-catalog-import-input"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
             if (file) void importFile(file);
+            event.target.value = "";
           }}
-        >
-          <PersonaCatalogChooser
-            createContent={createContent({
-              onDirtyChange: handleCreateDirtyChange,
-              onRequestClose: requestClose,
-            })}
-            error={error}
-            isDragOver={isDragOver}
-            isLoading={isLoading}
-            isPending={isPending}
-            onImport={() => fileInputRef.current?.click()}
-            isSelectedPersonaActive={selectedPersonaIsActive}
-            onUsePersona={handleUseSelectedPersona}
-            onSelectionChange={requestSelection}
-            personas={personas}
-            selection={selection}
-            selectedPersona={selectedPersona}
-            selectedPersonaId={selectedPersona?.id ?? null}
-          />
-          <input
-            accept=".agent.json,.agent.png"
-            className="hidden"
-            data-testid="agent-catalog-import-input"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void importFile(file);
-              event.target.value = "";
-            }}
-            ref={fileInputRef}
-            type="file"
-          />
-        </ChooserDialogContent>
-      </Dialog>
-
-      <AlertDialog
-        onOpenChange={(nextOpen) => {
-          if (!nextOpen) setPendingNavigation(null);
-        }}
-        open={pendingNavigation !== null}
-      >
-        <AlertDialogContent data-testid="discard-create-agent-dialog">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Discard agent changes?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Your changes to this agent will be lost.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
-            <AlertDialogAction asChild>
-              <Button onClick={discardChangesAndNavigate} variant="destructive">
-                Discard changes
-              </Button>
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
+          ref={fileInputRef}
+          type="file"
+        />
+      </ChooserDialogContent>
+    </Dialog>
   );
 }
 
 type PersonaCatalogChooserProps = {
-  createContent: React.ReactNode;
   error: Error | null;
   isDragOver: boolean;
   isLoading: boolean;
@@ -311,7 +229,6 @@ type PersonaCatalogChooserProps = {
 };
 
 function PersonaCatalogChooser({
-  createContent,
   error,
   isDragOver,
   isLoading,
@@ -343,13 +260,6 @@ function PersonaCatalogChooser({
           data-testid="persona-catalog-dialog-scroll-area"
         >
           <div className="space-y-1">
-            <CatalogNavigationButton
-              icon={<Plus className="h-4 w-4" />}
-              isCurrent={selection === "create"}
-              label="Create agent"
-              onClick={() => onSelectionChange("create")}
-              testId="agent-catalog-create"
-            />
             <CatalogNavigationButton
               icon={<Upload className="h-4 w-4" />}
               isCurrent={selection === "import"}
@@ -406,7 +316,6 @@ function PersonaCatalogChooser({
       </div>
 
       <div className="relative z-10 mb-3 ml-px mr-3 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-background shadow-[-1px_0_0_0_hsl(var(--sidebar-border)/0.45)]">
-        {selection === "create" ? createContent : null}
         {selection === "import" ? (
           <ImportAgentPane onImport={onImport} />
         ) : null}

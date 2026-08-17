@@ -105,7 +105,6 @@ export const ChannelPane = React.memo(function ChannelPane({
   onCloseChannelManagement,
   onChannelManagementDeleted,
   onCloseProfilePanel,
-  onAddAgent,
   onBrowseChannels,
   onCreateChannel,
   onCloseThread,
@@ -387,19 +386,11 @@ export const ChannelPane = React.memo(function ChannelPane({
     [activeChannel, currentPubkey, profiles],
   );
 
-  const handleWelcomeAddAgent = React.useCallback(() => {
-    onAddAgent?.({
-      beforeSend: () =>
-        messageTimelineRef.current?.scrollToBottomOnNextUpdate(),
-    });
-  }, [onAddAgent]);
   const standardChannelIntro = useChannelIntro({
     activeChannel,
-    onAddAgent,
     onBrowseChannels,
     onCreateChannel,
     onOpenMembers,
-    onWelcomeAddAgent: onAddAgent ? handleWelcomeAddAgent : undefined,
   });
   const channelIntro = isHuddleTranscript ? null : standardChannelIntro;
   const { mainTimelineEntries, visibleMessages } = useChannelPaneMessages({

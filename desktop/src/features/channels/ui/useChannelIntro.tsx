@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Bot, Plus, Sparkles, UserPlus } from "lucide-react";
+import { Plus, Sparkles, UserPlus } from "lucide-react";
 
 import {
   getChannelIntroDescription,
@@ -22,24 +22,21 @@ type ChannelIntroAction = {
 
 /**
  * Builds the empty-channel intro block (heading, description, action cards)
- * for the channel timeline. The Welcome channel gets its onboarding trio
- * (browse / create channel / create agent); other channels get contextual
- * member actions.
+ * for the channel timeline. The Welcome channel gets its onboarding actions
+ * (browse / create channel); other channels get contextual member actions.
+ * There is no "create agent" affordance here — this build only offers the
+ * pre-built personas that ship with the product.
  */
 export function useChannelIntro({
   activeChannel,
-  onAddAgent,
   onBrowseChannels,
   onCreateChannel,
   onOpenMembers,
-  onWelcomeAddAgent,
 }: {
   activeChannel: Channel | null;
-  onAddAgent?: (options?: { beforeSend?: () => void }) => void;
   onBrowseChannels?: () => void;
   onCreateChannel?: () => void;
   onOpenMembers?: () => void;
-  onWelcomeAddAgent?: () => void;
 }) {
   return React.useMemo(() => {
     if (!activeChannel || activeChannel.channelType === "dm") {
@@ -66,15 +63,6 @@ export function useChannelIntro({
         });
       }
 
-      if (onWelcomeAddAgent) {
-        actions.push({
-          icon: <Bot aria-hidden className="h-6 w-6" />,
-          label: "Create an agent",
-          onClick: onWelcomeAddAgent,
-          testId: "welcome-intro-action-create-agent",
-        });
-      }
-
       return {
         actions,
         channelKindLabel: isWelcomeChannel(activeChannel)
@@ -89,16 +77,6 @@ export function useChannelIntro({
     }
 
     if (!activeChannel.archivedAt && activeChannel.isMember) {
-      if (onAddAgent) {
-        actions.push({
-          description: "Add an agent here.",
-          icon: <Bot aria-hidden className="h-6 w-6" />,
-          label: "Create agent",
-          onClick: onAddAgent,
-          testId: "channel-intro-action-create-agent",
-        });
-      }
-
       if (onOpenMembers) {
         actions.push({
           description: "Invite members.",
@@ -116,12 +94,5 @@ export function useChannelIntro({
       channelName: activeChannel.name,
       description: getChannelIntroDescription(activeChannel),
     };
-  }, [
-    activeChannel,
-    onAddAgent,
-    onBrowseChannels,
-    onCreateChannel,
-    onOpenMembers,
-    onWelcomeAddAgent,
-  ]);
+  }, [activeChannel, onBrowseChannels, onCreateChannel, onOpenMembers]);
 }

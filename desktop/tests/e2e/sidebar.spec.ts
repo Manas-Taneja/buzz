@@ -195,38 +195,18 @@ test("sidebar rows separate hover, selected, and reorder states", async ({
     .toBe("none");
 });
 
-test("add community starts with create and join choices", async ({ page }) => {
+test("add community opens directly to the join form", async ({ page }) => {
   await installMockBridge(page, {});
   await page.goto("/");
 
   await openAddCommunityDialog(page);
 
   await expect(
-    page.getByRole("heading", { name: "Add community" }),
-  ).toBeVisible();
-  await expect(page.getByTestId("add-community-create")).toContainText(
-    "Create a new community",
-  );
-  await expect(page.getByTestId("add-community-join")).toContainText(
-    "Join an existing community",
-  );
-  await expect(page.getByLabel("API Token")).toHaveCount(0);
-  await expect(page.getByLabel("Repos Directory")).toHaveCount(0);
-
-  await page.getByTestId("add-community-join").click();
-  await expect(
-    page.getByRole("heading", { name: "Join an existing community" }),
+    page.getByRole("heading", { name: "Join a community" }),
   ).toBeVisible();
   await expect(page.getByLabel("Community URL or invite link")).toBeVisible();
-  await page.getByTestId("add-community-back").click();
-
-  await page.getByTestId("add-community-create").click();
-  await expect(
-    page.getByRole("heading", { name: "Create a new community" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Continue to Builderlab" }).click();
-  await page.getByRole("button", { name: "Connect and continue" }).click();
-  await expect(page.getByLabel("Community address")).toBeVisible();
+  await expect(page.getByLabel("API Token")).toHaveCount(0);
+  await expect(page.getByLabel("Repos Directory")).toHaveCount(0);
 });
 
 test("automatically shows community join requirements near the community URL", async ({
@@ -244,7 +224,6 @@ test("automatically shows community join requirements near the community URL", a
   await page.goto("/");
 
   await openAddCommunityDialog(page);
-  await page.getByTestId("add-community-join").click();
   await page
     .getByLabel("Community URL or invite link")
     .fill("https://policy.example.com");
@@ -293,7 +272,6 @@ test("joins a community URL without an API token field", async ({ page }) => {
   await page.goto("/");
 
   await openAddCommunityDialog(page);
-  await page.getByTestId("add-community-join").click();
 
   await page
     .getByLabel("Community URL or invite link")
