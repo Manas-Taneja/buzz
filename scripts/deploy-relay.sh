@@ -17,27 +17,48 @@ set -euo pipefail
 #   3. DATABASE_URL=... ./scripts/apply-relay-migrations.sh against the
 #      buzz_relay database (through the Cloud SQL Auth Proxy, or against a
 #      local/test Postgres first)
+#   4. IAM on the Cloud Run runtime service account (<PROJECT_NUMBER>-compute@
+#      developer.gserviceaccount.com). Each of these was a real deploy failure,
+#      not a precaution -- none are granted by default:
+#        roles/cloudsql.client              (else the container dies at boot
+#                                            with a Cloud SQL 403)
+#        roles/secretmanager.secretAccessor (else --set-secrets is denied)
+#        roles/cloudbuild.builds.builder    (else `gcloud builds submit` 403s
+#                                            on its own staging bucket)
+#        roles/storage.objectAdmin on the media bucket -- required by the GCS
+#          precondition path specifically. That path authenticates with an
+#          OAuth token from the metadata server, NOT the HMAC keys above, so a
+#          bucket that works fine for media can still 403 every git pointer
+#          CAS. The HMAC keys are still needed; the two are additive.
 #
-# Verified LOCALLY end-to-end (Docker containers standing in for each real
-# dependency: throwaway postgres:16 for Cloud SQL, the real Upstash Redis
-# for REDIS_URL, a local MinIO for the S3 media backend) -- full boot
-# sequence confirmed: Postgres connected, Redis pub/sub connected, media
-# storage connected, git object-store conformance probe passed, WebSocket
-# upgrade handshake returned the expected NIP-42 AUTH challenge frame. NOT
-# yet run against real GCP (no gcloud on the machine this was written on).
+# Now run for real against GCP (it was previously only verified locally
+# against a throwaway postgres:16 + MinIO). Two things that only surfaced
+# against the real thing, both fixed below:
+#   - sqlx rejects libpq's "?host=/socket/dir" Unix-socket spelling ("empty
+#     host"); it wants the percent-encoded socket dir as the URL host.
+#   - GCS's S3-compatible endpoint discards conditional-write preconditions
+#     outright, so the git conformance probe refused to admit it. Fixed in
+#     the relay itself, not worked around here -- see the IMAGE note below.
 #
-# A few knobs below are best-effort, not independently verified against
-# real GCS interop or a real public Cloud Run URL -- flagged inline where
-# that's true. Sanity-check the relay's boot logs after first deploy
-# (`gcloud run services logs read buzz-relay ...`) the same way this was
-# checked locally: look for "Postgres connected", "Redis pub/sub connected",
+# Sanity-check the boot logs after deploying (`gcloud run services logs read
+# buzz-relay ...`): look for "Postgres connected", "Redis pub/sub connected",
 # "Media storage connected", "git object-store backend admitted", and
 # "buzz-relay TCP listening" in order, with no ERROR lines after them.
 
-PROJECT_ID="gen-lang-client-0879319491"
+PROJECT_ID="zeusip-legal-agent-harness"
 SERVICE_NAME="buzz-relay"
 REGION="asia-south1"
-IMAGE="ghcr.io/block/buzz:main"
+# Built from this fork's `relay/gcs-precondition-dialect` branch, NOT the
+# upstream ghcr.io/block/buzz:main image. The relay needs that branch's
+# api/git/gcs_precond.rs to come up against GCS at all: GCS's S3-compatible
+# endpoint silently discards `If-None-Match`/`If-Match`, so the startup
+# conformance probe (correctly) refuses to admit the backend. See that
+# module's header comment for the evidence.
+#
+# Consequence to keep in mind: pulling an upstream Buzz release now means
+# rebuilding this image (rebase the branch, `gcloud builds submit`), not just
+# repointing a tag.
+IMAGE="${IMAGE:-us-docker.pkg.dev/${PROJECT_ID}/legal/buzz-relay:gcs-precond}"
 SQL_INSTANCE_CONNECTION_NAME="${SQL_INSTANCE_CONNECTION_NAME:-${PROJECT_ID}:${REGION}:shared-pg}"
 GCS_BUCKET="${PROJECT_ID}-buzz-media"
 
@@ -47,7 +68,12 @@ if [ -z "${DB_PASSWORD:-}" ]; then
   exit 1
 fi
 
-DATABASE_URL="postgresql://app_user:${DB_PASSWORD}@/buzz_relay?host=/cloudsql/${SQL_INSTANCE_CONNECTION_NAME}"
+# sqlx (buzz-relay's Rust Postgres client) doesn't parse libpq/psycopg2's
+# "?host=/socket/dir" convention for Unix sockets -- it errored "empty host"
+# against that form during real testing. sqlx instead wants the percent-
+# encoded socket directory AS the URL's host component directly.
+SOCKET_DIR_ENCODED=$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=''))" "/cloudsql/${SQL_INSTANCE_CONNECTION_NAME}")
+DATABASE_URL="postgresql://app_user:${DB_PASSWORD}@${SOCKET_DIR_ENCODED}/buzz_relay"
 
 echo "Deploying to Cloud Run (image: ${IMAGE}, no local build)..."
 gcloud run deploy "${SERVICE_NAME}" \
@@ -65,13 +91,14 @@ gcloud run deploy "${SERVICE_NAME}" \
   --min-instances 1 \
   --max-instances 1
 
-# NOTE (unverified specifics, sanity-check after first deploy):
-#   - BUZZ_S3_REGION: left unset (defaults to whatever config.rs falls back
-#     to). GCS's S3-interop mode doesn't use AWS region semantics the same
-#     way; if the relay's S3 client rejects a missing/empty region, set
-#     BUZZ_S3_REGION=auto and redeploy (`gcloud run services update
-#     ${SERVICE_NAME} --region ${REGION} --project ${PROJECT_ID}
-#     --set-env-vars BUZZ_S3_REGION=auto`).
+# NOTE:
+#   - BUZZ_S3_REGION: left unset, and confirmed fine against real GCS -- the
+#     client did not reject the empty region.
+#   - Keep the media bucket in the same region as this service. Both are
+#     asia-south1 today. GCS's per-object mutation rate limit (~1/sec, which
+#     S3 does not have) is absorbed by a bounded backoff in the relay's
+#     gcs_precond module; a cross-region bucket would stretch every retry
+#     window and make git pushes to a hot repo visibly slow.
 #   - RELAY_URL (what the relay tells clients its own address is, e.g. for
 #     invite links): defaults to ws://localhost:3000, which is wrong once
 #     this has a real Cloud Run URL. Can't set it before the first deploy
