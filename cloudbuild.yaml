@@ -1,0 +1,23 @@
+# Cloud Build config for the buzz-relay image.
+#
+# `gcloud builds submit --tag ...` cannot build this Dockerfile: that path uses
+# the legacy (non-BuildKit) docker builder, and the Dockerfile declares
+# `# syntax=docker/dockerfile:1.7` and uses `COPY --chmod=...`, which fails with
+# "the --chmod option requires BuildKit". Hence an explicit config that runs the
+# docker builder with DOCKER_BUILDKIT=1.
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    env:
+      - 'DOCKER_BUILDKIT=1'
+    args:
+      - 'build'
+      - '-t'
+      - '${_IMAGE}'
+      - '.'
+images:
+  - '${_IMAGE}'
+options:
+  machineType: 'E2_HIGHCPU_32'
+  # The Rust build is the long pole; give the log stream somewhere to go.
+  logging: CLOUD_LOGGING_ONLY
+timeout: '3600s'
