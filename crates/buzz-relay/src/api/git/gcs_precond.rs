@@ -95,6 +95,7 @@ const TOKEN_REFRESH_SKEW: Duration = Duration::from_secs(120);
 /// `NotFound(404)`." A 429 is pre-classification in the strict sense — GCS is
 /// stating it did **not** perform the mutation — so retrying it cannot change
 /// the TLA action or mask a CAS outcome. A 412 is never retried.
+///
 /// Sized against the startup probe, which is the worst burst this code will
 /// ever see: 32 racers contending for one object, three rounds running back to
 /// back. A 5-attempt budget was enough when the same probe ran from a laptop
@@ -473,6 +474,39 @@ fn truncate(mut s: String) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Merge tripwire for the one hazard a merge tool cannot catch.
+    ///
+    /// Every textual conflict between this fork and upstream is loud and
+    /// mechanical. The dangerous case is the *silent* one: an upstream commit
+    /// that adds a new AWS-dialect conditional write to `store.rs` merges
+    /// perfectly cleanly, compiles, passes every test — and is a no-op
+    /// precondition on GCS, because nothing routed it through this module.
+    /// That is exactly the class of bug this whole module exists to fix, and
+    /// it would come back invisibly.
+    ///
+    /// So: pin the counts. `store.rs` holds six `IF_NONE_MATCH`/`IF_MATCH`
+    /// mentions — five production sites, each guarded by a `self.gcs`
+    /// dispatch, plus one in the `#[cfg(test)] mod probe` MinIO helper that
+    /// bypasses `GitStore`'s methods and deliberately talks to `bucket`
+    /// directly. If a merge changes either number, stop and check whether the
+    /// new site needs a guard.
+    #[test]
+    fn every_conditional_write_in_store_rs_is_routed_through_this_module() {
+        const STORE_RS: &str = include_str!("store.rs");
+        let preconditions =
+            STORE_RS.matches("IF_NONE_MATCH").count() + STORE_RS.matches("IF_MATCH").count();
+        let guards = STORE_RS.matches("if let Some(gcs) = &self.gcs").count();
+        assert_eq!(
+            (preconditions, guards),
+            (6, 5),
+            "store.rs conditional-write sites changed (preconditions={preconditions}, \
+             guards={guards}; expected 6 and 5). An upstream merge probably added or \
+             moved a conditional write. A new *production* site must dispatch through \
+             GcsPrecond, or it silently loses its precondition on GCS -- see this \
+             module's header. Update these counts only after confirming that."
+        );
+    }
 
     /// Serialize env-var mutation across tests in this module.
     static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
