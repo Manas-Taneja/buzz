@@ -95,12 +95,26 @@ const TOKEN_REFRESH_SKEW: Duration = Duration::from_secs(120);
 /// `NotFound(404)`." A 429 is pre-classification in the strict sense — GCS is
 /// stating it did **not** perform the mutation — so retrying it cannot change
 /// the TLA action or mask a CAS outcome. A 412 is never retried.
-const RATE_LIMIT_MAX_ATTEMPTS: u32 = 5;
+/// Sized against the startup probe, which is the worst burst this code will
+/// ever see: 32 racers contending for one object, three rounds running back to
+/// back. A 5-attempt budget was enough when the same probe ran from a laptop
+/// (~200ms RTT naturally spread the racers out) but not from Cloud Run in the
+/// bucket's own region, where all 32 requests land within a few milliseconds
+/// and GCS throttles far harder — round 2 came back with 32/32 racers
+/// exhausted and the probe correctly refused to admit a race it could not
+/// observe.
+const RATE_LIMIT_MAX_ATTEMPTS: u32 = 8;
 
 /// Base for the jittered exponential backoff between rate-limited attempts.
-/// Full-jitter (`random(0..=backoff)`) rather than fixed sleeps, so 32 racers
-/// that were rejected together do not march back in lockstep.
-const RATE_LIMIT_BACKOFF_BASE: Duration = Duration::from_millis(250);
+/// Full-jitter (`random(0..ceiling)`) rather than fixed sleeps, so 32 racers
+/// rejected together do not march back in lockstep.
+const RATE_LIMIT_BACKOFF_BASE: Duration = Duration::from_millis(400);
+
+/// Ceiling on a single backoff interval. Uncapped doubling would put the last
+/// couple of attempts tens of seconds out, which turns a slow round into a
+/// failed container start; capping keeps the worst-case retry chain bounded at
+/// roughly twenty seconds while still spreading a 32-way burst.
+const RATE_LIMIT_BACKOFF_MAX: Duration = Duration::from_secs(5);
 
 /// Precondition for a conditional PUT.
 #[derive(Debug, Clone)]
@@ -356,7 +370,8 @@ impl GcsPrecond {
             // Per-object mutation rate limit (or a transient backend stall):
             // the write did not happen, so this is not a CAS outcome.
             if matches!(status, 429 | 503) && attempt + 1 < RATE_LIMIT_MAX_ATTEMPTS {
-                let ceiling = RATE_LIMIT_BACKOFF_BASE * 2u32.pow(attempt);
+                let ceiling =
+                    (RATE_LIMIT_BACKOFF_BASE * 2u32.pow(attempt)).min(RATE_LIMIT_BACKOFF_MAX);
                 let jittered = Duration::from_millis(
                     rand::random::<u64>() % (ceiling.as_millis() as u64).max(1),
                 );
