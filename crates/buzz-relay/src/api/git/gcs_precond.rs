@@ -66,8 +66,13 @@ use reqwest::Url;
 use tokio::sync::Mutex;
 
 /// Metadata-server endpoint for the instance service account's OAuth token.
+///
+/// Note the plural `service-accounts` and the explicit `default` account. The
+/// singular form is a plausible-looking 404: the metadata server answers it
+/// with a bare `404 page not found`, which surfaces here as an opaque backend
+/// error at relay startup rather than anything mentioning credentials.
 const METADATA_TOKEN_URL: &str = "http://metadata.google.internal/computeMetadata/v1/\
-     instance/service-account/token";
+     instance/service-accounts/default/token";
 
 /// Host that identifies a GCS endpoint for dialect auto-detection.
 const GCS_HOST: &str = "storage.googleapis.com";
@@ -570,6 +575,19 @@ mod tests {
         );
         assert_eq!(report.race_width, 32);
         assert_eq!(report.race_rounds, 3);
+    }
+
+    /// Regression fence: the singular `service-account` form 404s on the real
+    /// metadata server, and does so as a generic "404 page not found" that
+    /// looks like a storage error rather than a credentials one. Cost a
+    /// deploy cycle to diagnose; asserted here so it cannot come back quietly.
+    #[test]
+    fn metadata_token_url_uses_the_plural_default_account_path() {
+        assert_eq!(
+            METADATA_TOKEN_URL,
+            "http://metadata.google.internal/computeMetadata/v1/instance/\
+             service-accounts/default/token"
+        );
     }
 
     #[test]
