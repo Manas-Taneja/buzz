@@ -24,6 +24,7 @@ use crate::state::AppState;
 
 pub mod binding;
 pub mod cas_publish;
+pub mod gcs_precond;
 pub mod hook;
 pub mod hydrate;
 pub mod manifest;

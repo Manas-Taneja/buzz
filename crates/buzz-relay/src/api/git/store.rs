@@ -32,6 +32,8 @@ use s3::error::S3Error;
 use s3::{Bucket, Region};
 use sha2::{Digest, Sha256};
 
+use super::gcs_precond::{GcsPrecond, GcsPrecondition, GcsPutOutcome};
+
 /// Opaque object-store ETag (used for `If-Match` on pointer CAS).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ETag(pub String);
@@ -94,6 +96,13 @@ pub enum StoreError {
     /// Invalid storage configuration detected at client construction.
     #[error("git store config error: {0}")]
     Config(String),
+    /// Pre-classification failure on the GCS precondition path: no usable HTTP
+    /// response was obtained (socket/send/token failure). Kept distinct from
+    /// `Backend` so the probe's drop-and-floor rule treats it the same way it
+    /// treats `S3Error::{Reqwest, Http, Io}` — an *unknown* observation, not
+    /// evidence against A3. See `super::gcs_precond`.
+    #[error("git store transport error: {0}")]
+    Transport(String),
     /// Conformance probe failed — backend does not satisfy A1/A2/A3.
     #[error(transparent)]
     Probe(ProbeFailure),
@@ -169,6 +178,14 @@ impl From<ProbeFailure> for StoreError {
 #[derive(Clone)]
 pub struct GitStore {
     bucket: Arc<Bucket>,
+    /// Set only when the backend is GCS, whose S3-interop layer silently
+    /// discards AWS-dialect preconditions. When set, the five
+    /// conditional-write / CAS-read paths route through it instead of
+    /// `bucket`; everything else (unconditional reads, deletes, HEADs) stays
+    /// on `bucket`. `None` is upstream behavior, unchanged. See
+    /// `super::gcs_precond` for the evidence and the reason a header swap
+    /// alone cannot work.
+    gcs: Option<Arc<GcsPrecond>>,
 }
 
 impl GitStore {
@@ -219,6 +236,7 @@ impl GitStore {
         };
         Ok(Self {
             bucket: Arc::from(bucket),
+            gcs: GcsPrecond::maybe_for(endpoint, bucket_name)?,
         })
     }
 
@@ -263,6 +281,14 @@ impl GitStore {
         content_type: &str,
     ) -> Result<String, StoreError> {
         let key = Self::content_key(prefix, bytes);
+        if let Some(gcs) = &self.gcs {
+            // Same contract, GCS's dialect: `x-goog-if-generation-match: 0`.
+            // A 412 stays idempotent success for exactly the reason spelled
+            // out above — the key *is* the digest of these bytes.
+            gcs.put(&key, bytes, content_type, GcsPrecondition::DoesNotExist)
+                .await?;
+            return Ok(key);
+        }
         let mut headers = axum::http::HeaderMap::new();
         headers.insert(axum::http::header::IF_NONE_MATCH, "*".parse().unwrap());
         match self
@@ -298,6 +324,16 @@ impl GitStore {
     /// trusting it.
     pub async fn put_idx(&self, pack_digest: &str, idx_bytes: &[u8]) -> Result<String, StoreError> {
         let key = Self::idx_key_for_pack_digest(pack_digest)?;
+        if let Some(gcs) = &self.gcs {
+            gcs.put(
+                &key,
+                idx_bytes,
+                "application/x-git-index",
+                GcsPrecondition::DoesNotExist,
+            )
+            .await?;
+            return Ok(key);
+        }
         let mut headers = axum::http::HeaderMap::new();
         headers.insert(axum::http::header::IF_NONE_MATCH, "*".parse().unwrap());
         match self
@@ -458,6 +494,14 @@ impl GitStore {
     /// the snapshot consistent (A2: a single GET observes a single committed
     /// object). Verified empirically in `probe::probe_get_exposes_etag`.
     pub async fn get_pointer(&self, key: &str) -> Result<Option<(ETag, Bytes)>, StoreError> {
+        if let Some(gcs) = &self.gcs {
+            // Generation and body come off the same response, for the same
+            // atomic-snapshot reason documented above.
+            return Ok(gcs
+                .get_with_generation(key)
+                .await?
+                .map(|(generation, bytes)| (ETag(generation), bytes)));
+        }
         match self.bucket.get_object(key).await {
             Ok(resp) => {
                 let headers = resp.headers();
@@ -489,6 +533,21 @@ impl GitStore {
         body: &[u8],
         precond: Precond,
     ) -> Result<CasOutcome, StoreError> {
+        if let Some(gcs) = &self.gcs {
+            // `ETag` is opaque to every caller — it is only ever read from a
+            // response and fed back into `IfMatch` — so carrying a GCS
+            // generation in it needs no type change and no caller change.
+            let gcs_precond = match &precond {
+                Precond::IfNoneMatchStar => GcsPrecondition::DoesNotExist,
+                Precond::IfMatch(ETag(token)) => GcsPrecondition::Generation(token.clone()),
+            };
+            return Ok(
+                match gcs.put(key, body, "application/json", gcs_precond).await? {
+                    GcsPutOutcome::Written(generation) => CasOutcome::Won(ETag(generation)),
+                    GcsPutOutcome::PreconditionFailed => CasOutcome::LostRace,
+                },
+            );
+        }
         let mut headers = axum::http::HeaderMap::new();
         match &precond {
             Precond::IfNoneMatchStar => {
@@ -674,7 +733,8 @@ impl GitStore {
                     }
                     Err(StoreError::Backend(
                         S3Error::Reqwest(_) | S3Error::Http(_) | S3Error::Io(_),
-                    )) => {
+                    ))
+                    | Err(StoreError::Transport(_)) => {
                         transport_drops += 1;
                         tracing::warn!(
                             phase = "if_match_race",
@@ -769,7 +829,8 @@ impl GitStore {
                     }
                     Err(StoreError::Backend(
                         S3Error::Reqwest(_) | S3Error::Http(_) | S3Error::Io(_),
-                    )) => {
+                    ))
+                    | Err(StoreError::Transport(_)) => {
                         transport_drops += 1;
                         tracing::warn!(
                             phase = "if_none_match_race",
@@ -893,6 +954,22 @@ impl GitStore {
     /// we need to *see* 412 outcomes rather than swallow them as idempotent.
     /// Returns the HTTP status code on success-or-412; bubbles other errors.
     async fn put_immutable_raw(&self, key: &str, bytes: &[u8]) -> Result<u16, StoreError> {
+        if let Some(gcs) = &self.gcs {
+            return Ok(
+                match gcs
+                    .put(
+                        key,
+                        bytes,
+                        "application/octet-stream",
+                        GcsPrecondition::DoesNotExist,
+                    )
+                    .await?
+                {
+                    GcsPutOutcome::Written(_) => 200,
+                    GcsPutOutcome::PreconditionFailed => 412,
+                },
+            );
+        }
         let mut headers = axum::http::HeaderMap::new();
         headers.insert(axum::http::header::IF_NONE_MATCH, "*".parse().unwrap());
         match self
